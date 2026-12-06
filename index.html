@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Tenant WhatsApp Bot — Live FSM Engine & Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23c8f53c'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050807;
+      --surface: #0a100d;
+      --card: #0f1713;
+      --border: rgba(255, 255, 255, 0.09);
+      --lime: #c8f53c;
+      --lime-soft: rgba(200, 245, 60, 0.12);
+      --wa-green: #25d366;
+      --wa-bubble-in: #1a2420;
+      --wa-bubble-out: #0b3324;
+      --amber: #d8b375;
+      --text: #f4f1ea;
+      --muted: #98a29c;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Inter', system-ui, sans-serif;
+      --serif: 'Instrument Serif', Georgia, serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 18% 12%, rgba(200, 245, 60, 0.07), transparent 40%),
+                  radial-gradient(circle at 82% 88%, rgba(37, 211, 102, 0.06), transparent 42%),
+                  var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(5, 8, 7, 0.88);
+      backdrop-filter: blur(18px);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .pulse-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 12px var(--lime);
+    }
+    .brand-title { font-family: var(--serif); font-size: 24px; letter-spacing: -0.02em; font-weight: 400; }
+    .brand-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.14em; }
+    .hdr-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      font-family: var(--mono); font-size: 11px;
+      padding: 5px 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    }
+    .pill.live { border-color: rgba(200, 245, 60, 0.35); color: var(--lime); background: var(--lime-soft); }
+    .btn {
+      font-family: var(--mono); font-size: 11px; font-weight: 600;
+      padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); cursor: pointer;
+      transition: all 0.16s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--lime); color: var(--lime); }
+    .btn.primary { background: var(--lime); color: #050807; border-color: var(--lime); }
+    .btn.primary:hover { background: #d9ff63; color: #050807; }
+
+    .workspace {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+      display: grid;
+      grid-template-columns: 330px minmax(340px, 440px) 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .workspace { grid-template-columns: 1fr 1fr; }
+      .telemetry-panel { grid-column: 1 / -1; }
+    }
+    @media (max-width: 780px) {
+      .workspace { grid-template-columns: 1fr; padding: 14px; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+    .panel-hdr {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .panel-title { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--lime); }
+    .panel-body { padding: 16px 18px; }
+
+    /* Tenant list */
+    .tenant-list { display: flex; flex-direction: column; gap: 10px; }
+    .tenant-card {
+      padding: 12px 14px; border-radius: 14px;
+      border: 1px solid var(--border); background: var(--card);
+      cursor: pointer; transition: all 0.18s ease; text-align: left; color: inherit; width: 100%;
+    }
+    .tenant-card:hover { border-color: rgba(200, 245, 60, 0.4); transform: translateY(-1px); }
+    .tenant-card.active {
+      border-color: var(--lime);
+      background: linear-gradient(135deg, rgba(200, 245, 60, 0.11), rgba(15, 23, 19, 0.95));
+    }
+    .tenant-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .tenant-name { font-weight: 600; font-size: 13.5px; color: var(--text); }
+    .tenant-cat { font-family: var(--mono); font-size: 10px; color: var(--amber); margin-top: 2px; }
+    .tenant-num { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 6px; }
+
+    .json-box {
+      margin-top: 14px;
+      font-family: var(--mono); font-size: 11px; line-height: 1.5;
+      width: 100%; height: 245px; resize: vertical;
+      background: #040605; color: #bfe58e;
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      outline: none;
+    }
+    .json-box:focus { border-color: var(--lime); }
+
+    /* WhatsApp Phone Simulator */
+    .phone-frame {
+      background: #070d0a;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 28px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 670px;
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.7);
+    }
+    .wa-header {
+      background: #0e1a15;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .wa-contact { display: flex; align-items: center; gap: 10px; }
+    .wa-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--lime), var(--wa-green));
+      color: #041008; font-weight: 700; font-size: 14px;
+      display: grid; place-items: center;
+    }
+    .wa-biz { font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+    .verified { color: var(--wa-green); font-size: 12px; }
+    .wa-status { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+
+    .chat-scroll {
+      flex: 1; overflow-y: auto; padding: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .msg {
+      max-width: 85%; padding: 10px 13px; border-radius: 14px;
+      font-size: 13px; line-height: 1.48; white-space: normal;
+      animation: popIn 0.18s ease-out;
+    }
+    .msg-body { white-space: pre-wrap; }
+    @keyframes popIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--wa-bubble-in);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-top-left-radius: 4px;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--wa-bubble-out);
+      border: 1px solid rgba(37, 211, 102, 0.25);
+      border-top-right-radius: 4px;
+      color: #e9fff3;
+    }
+    .msg-meta {
+      margin-top: 5px; font-family: var(--mono); font-size: 9.5px;
+      color: rgba(255, 255, 255, 0.42); display: flex; justify-content: flex-end; gap: 6px;
+    }
+    .quick-replies {
+      padding: 8px 12px; border-top: 1px solid var(--border);
+      display: flex; gap: 6px; overflow-x: auto; background: #0a120e;
+    }
+    .chip {
+      font-family: var(--mono); font-size: 11px; white-space: nowrap;
+      padding: 5px 11px; border-radius: 999px;
+      background: rgba(200, 245, 60, 0.1); border: 1px solid rgba(200, 245, 60, 0.3);
+      color: var(--lime); cursor: pointer;
+    }
+    .chip:hover { background: var(--lime); color: #050807; }
+
+    .chat-input-bar {
+      padding: 10px 12px; border-top: 1px solid var(--border);
+      background: #0c1612; display: flex; gap: 8px; align-items: center;
+    }
+    .chat-input {
+      flex: 1; background: #050a08; border: 1px solid var(--border);
+      border-radius: 999px; padding: 10px 15px; color: var(--text);
+      font-size: 13px; outline: none;
+    }
+    .chat-input:focus { border-color: var(--lime); }
+
+    /* Telemetry & State Graph */
+    .state-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .state-node {
+      font-family: var(--mono); font-size: 11px;
+      padding: 7px 11px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card); color: var(--muted);
+      transition: all 0.2s ease;
+    }
+    .state-node.active {
+      border-color: var(--lime); background: var(--lime-soft); color: var(--lime);
+      box-shadow: 0 0 18px rgba(200, 245, 60, 0.22); font-weight: 600;
+    }
+    .state-node.handover {
+      border-color: #f59e0b; background: rgba(245, 158, 11, 0.14); color: #fbbf24;
+    }
+    pre.telemetry-pre {
+      background: #040605; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; font-family: var(--mono); font-size: 11px; color: #d6e4da;
+      overflow-x: auto; max-height: 220px; line-height: 1.5;
+    }
+    .sub-label {
+      font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+      letter-spacing: 0.12em; color: var(--muted); margin: 14px 0 6px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="pulse-dot"></span>
+      <div>
+        <div class="brand-title">Multi-Tenant WhatsApp FSM Engine</div>
+        <div class="brand-sub">FastAPI · SQLAlchemy 2.0 · Declarative JSON State Schemas · Twilio Webhooks</div>
+      </div>
+    </div>
+    <div class="hdr-actions">
+      <span class="pill live" id="latencyBadge">FSM Latency: 12 ms</span>
+      <span class="pill">Tenants Active: 3</span>
+      <button class="btn" onclick="resetActiveSession()">Reset Session</button>
+      <a class="btn primary" href="https://github.com/parshvashah2008/whatsapp-bot" target="_blank" rel="noopener">GitHub Repo ↗</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left: Tenant Switcher & Hot-Reload Schema -->
+    <section class="panel">
+      <div class="panel-hdr">
+        <span class="panel-title">01 // Tenant Configs</span>
+        <button class="btn" onclick="hotReloadJson()">Hot-Reload JSON</button>
+      </div>
+      <div class="panel-body">
+        <div class="tenant-list" id="tenantList"></div>
+        <div class="sub-label">Declarative Tenant FSM Schema (Editable)</div>
+        <textarea id="jsonEditor" class="json-box" spellcheck="false" aria-label="Tenant JSON Schema"></textarea>
+        <div id="reloadFeedback" style="font-family:var(--mono);font-size:11px;margin-top:8px;color:var(--lime);"></div>
+      </div>
+    </section>
+
+    <!-- Center: Interactive WhatsApp Phone -->
+    <section class="phone-frame">
+      <div class="wa-header">
+        <div class="wa-contact">
+          <div class="wa-avatar" id="waAvatar">GS</div>
+          <div>
+            <div class="wa-biz">
+              <span id="waBizName">Glamour Studio Mumbai</span>
+              <span class="verified" title="Verified Business">✔</span>
+            </div>
+            <div class="wa-status" id="waSubStatus">Twilio Sandbox · FSM Online</div>
+          </div>
+        </div>
+        <span class="pill" id="phoneStatePill">ROOT</span>
+      </div>
+
+      <div class="chat-scroll" id="chatMessages"></div>
+      <div class="quick-replies" id="quickReplies"></div>
+
+      <form class="chat-input-bar" onsubmit="handleUserSubmit(event)">
+        <input id="chatInput" class="chat-input" type="text" placeholder="Type a message (e.g. 1, timings, agent)..." autocomplete="off" />
+        <button type="submit" class="btn primary">Send</button>
+      </form>
+    </section>
+
+    <!-- Right: State Machine Graph & Webhook Trace -->
+    <section class="panel telemetry-panel">
+      <div class="panel-hdr">
+        <span class="panel-title">03 // Live FSM Graph &amp; Session DB</span>
+        <span class="pill" id="handoverStatus">Bot Automated</span>
+      </div>
+      <div class="panel-body">
+        <div class="sub-label" style="margin-top:0;">Active State Machine Nodes</div>
+        <div class="state-grid" id="stateNodes"></div>
+
+        <div class="sub-label">SQLAlchemy UserSession Snapshot</div>
+        <pre class="telemetry-pre" id="sessionSnapshot"></pre>
+
+        <div class="sub-label">Incoming Twilio Webhook &amp; Response Trace</div>
+        <pre class="telemetry-pre" id="webhookTrace"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TENANTS = {
+      glamour_salon: {
+        tenant_id: "glamour_salon",
+        business_name: "Glamour Studio & Salon (Mumbai)",
+        twilio_number: "+14155238886",
+        category: "Salon & Wellness",
+        root_state: "ROOT",
+        handover_keywords: ["agent", "human", "support", "manager"],
+        states: {
+          ROOT: {
+            id: "ROOT",
+            prompt: "Welcome to *Glamour Studio Mumbai* ✨\nReply with an option number or keyword:\n1️⃣ Book Appointment\n2️⃣ Services & Pricing\n3️⃣ Studio Timings & Location\n\n(Type *agent* anytime for front desk)",
+            validation_error: "Please reply *1* (Book), *2* (Pricing), *3* (Timings), or *agent*.",
+            transitions: [
+              { option_index: "1", keywords: ["book", "appointment", "slot", "haircut"], target_state: "SELECT_SERVICE" },
+              { option_index: "2", keywords: ["price", "pricing", "services", "rate"], target_state: "PRICING_INFO" },
+              { option_index: "3", keywords: ["timing", "timings", "time", "hours", "address"], target_state: "TIMINGS_INFO" }
+            ]
+          },
+          SELECT_SERVICE: {
+            id: "SELECT_SERVICE",
+            prompt: "Which service would you like to book?\n1️⃣ Precision Haircut & Styling (₹799)\n2️⃣ Keratin Spa Treatment (₹2,499)\n3️⃣ Bridal / Party Makeup (₹3,999)",
+            validation_error: "Reply *1* for Haircut, *2* for Keratin Spa, or *3* for Makeup.",
+            transitions: [
+              { option_index: "1", keywords: ["haircut", "hair", "cut"], target_state: "SELECT_STYLIST", save_field: "service" },
+              { option_index: "2", keywords: ["keratin", "spa"], target_state: "SELECT_STYLIST", save_field: "service" },
+              { option_index: "3", keywords: ["bridal", "makeup"], target_state: "SELECT_STYLIST", save_field: "service" }
+            ]
+          },
+          SELECT_STYLIST: {
+            id: "SELECT_STYLIST",
+            prompt: "Available stylists for Option *{service}*:\n1️⃣ Priya Sharma (Senior Stylist)\n2️⃣ Rahul Verma (Lead Colorist)\n3️⃣ Any Available Specialist",
+            validation_error: "Pick *1* (Priya), *2* (Rahul), or *3* (Any).",
+            transitions: [
+              { option_index: "1", keywords: ["priya"], target_state: "SELECT_SLOT", save_field: "stylist" },
+              { option_index: "2", keywords: ["rahul"], target_state: "SELECT_SLOT", save_field: "stylist" },
+              { option_index: "3", keywords: ["any", "available"], target_state: "SELECT_SLOT", save_field: "stylist" }
+            ]
+          },
+          SELECT_SLOT: {
+            id: "SELECT_SLOT",
+            prompt: "Great! Type your preferred date & time slot (e.g., *Tomorrow 5 PM*):",
+            validator: "date_slot",
+            validation_error: "Enter a valid day/time such as 'Tomorrow 5 PM'.",
+            capture_field: "slot",
+            next_state: "ASK_NAME"
+          },
+          ASK_NAME: {
+            id: "ASK_NAME",
+            prompt: "Got *{slot}*. What name should we put on the booking?",
+            validator: "non_empty",
+            validation_error: "Please enter at least 2 characters for your name.",
+            capture_field: "customer_name",
+            next_state: "CONFIRM_BOOKING"
+          },
+          CONFIRM_BOOKING: {
+            id: "CONFIRM_BOOKING",
+            prompt: "✅ *Booking Confirmed!*\n• Client: {customer_name}\n• Service: {service}\n• Stylist: {stylist}\n• Slot: {slot}\n\nLocation: 14th Rd, Bandra West. Reply *hi* for menu.",
+            terminal: true
+          },
+          PRICING_INFO: {
+            id: "PRICING_INFO",
+            prompt: "📋 *Rate Card*\n• Haircut: ₹799\n• Global Color: ₹2,999\n• Keratin Spa: ₹2,499\n\nReply *1* to book or *menu* to return.",
+            terminal: true
+          },
+          TIMINGS_INFO: {
+            id: "TIMINGS_INFO",
+            prompt: "🕒 *Open Daily: 10 AM — 9 PM*\n📍 Bandra West, Mumbai.\nReply *1* to book a slot.",
+            terminal: true
+          },
+          HUMAN_HANDOVER: {
+            id: "HUMAN_HANDOVER",
+            prompt: "🙋 *Transferred to Front Desk*\nYour session history is pinned for our Bandra coordinator. Type *menu* to restart bot automation.",
+            handover: true
+          }
+        }
+      },
+      apex_academy: {
+        tenant_id: "apex_academy",
+        business_name: "Apex JEE & Foundation Academy (Surat)",
+        twilio_number: "+14155238887",
+        category: "Education & Coaching",
+        root_state: "ROOT",
+        handover_keywords: ["agent", "human", "counsellor"],
+        states: {
+          ROOT: {
+            id: "ROOT",
+            prompt: "Welcome to *Apex Academy Surat* 🎓\n1️⃣ Admission & Scholarship Inquiry\n2️⃣ 2026–27 Batch Timings\n3️⃣ Syllabus & Fee Structure\n\n(Type *counsellor* for admissions help)",
+            validation_error: "Reply *1*, *2*, or *3*.",
+            transitions: [
+              { option_index: "1", keywords: ["admission", "join", "enroll", "scholarship"], target_state: "SELECT_GRADE" },
+              { option_index: "2", keywords: ["batch", "batches", "timing"], target_state: "BATCH_LIST" },
+              { option_index: "3", keywords: ["syllabus", "fee", "fees", "brochure"], target_state: "BROCHURE_INFO" }
+            ]
+          },
+          SELECT_GRADE: {
+            id: "SELECT_GRADE",
+            prompt: "Choose target track:\n1️⃣ Class 9–10 Foundation\n2️⃣ Class 11–12 JEE Main & Adv\n3️⃣ Class 11–12 NEET",
+            validation_error: "Reply *1*, *2*, or *3*.",
+            transitions: [
+              { option_index: "1", keywords: ["foundation", "9", "10"], target_state: "ASK_STUDENT_NAME", save_field: "track" },
+              { option_index: "2", keywords: ["jee", "11", "12"], target_state: "ASK_STUDENT_NAME", save_field: "track" },
+              { option_index: "3", keywords: ["neet"], target_state: "ASK_STUDENT_NAME", save_field: "track" }
+            ]
+          },
+          ASK_STUDENT_NAME: {
+            id: "ASK_STUDENT_NAME",
+            prompt: "Track: *{track}*. Enter Student's Full Name:",
+            validator: "non_empty",
+            validation_error: "Please enter a valid student name.",
+            capture_field: "student_name",
+            next_state: "CONFIRM_INQUIRY"
+          },
+          CONFIRM_INQUIRY: {
+            id: "CONFIRM_INQUIRY",
+            prompt: "✅ *Admission Seat Logged!*\n• Student: {student_name}\n• Track: {track}\n\nVesu Campus counsellor will call between 4–7 PM.",
+            terminal: true
+          },
+          BATCH_LIST: {
+            id: "BATCH_LIST",
+            prompt: "📚 *Sankalp JEE Morning*: 7:30 AM\n📚 *Foundation Evening*: 4:30 PM\nReply *1* to apply.",
+            terminal: true
+          },
+          BROCHURE_INFO: {
+            id: "BROCHURE_INFO",
+            prompt: "📄 *2026–27 Syllabus PDF* queued! Reply *1* to apply for scholarship test.",
+            terminal: true
+          },
+          HUMAN_HANDOVER: {
+            id: "HUMAN_HANDOVER",
+            prompt: "📞 *Academic Counsellor Notified*\nYour transcript is pinned at the Vesu desk. Type *menu* to restart bot.",
+            handover: true
+          }
+        }
+      },
+      surat_textiles: {
+        tenant_id: "surat_textiles",
+        business_name: "Kaveri Silk & Textile Mills (Surat)",
+        twilio_number: "+14155238888",
+        category: "B2B Wholesale Textiles",
+        root_state: "ROOT",
+        handover_keywords: ["agent", "human", "sales"],
+        states: {
+          ROOT: {
+            id: "ROOT",
+            prompt: "Namaste from *Kaveri Textile Mills Surat* 🧵\n1️⃣ Wholesale Catalog & MOQ\n2️⃣ Request Bulk Fabric Quote\n3️⃣ Dispatch & GST Desk\n\n(Type *sales* for Ring Road manager)",
+            validation_error: "Reply *1*, *2*, or *3*.",
+            transitions: [
+              { option_index: "1", keywords: ["catalog", "moq", "rates"], target_state: "CATALOG_MENU" },
+              { option_index: "2", keywords: ["bulk", "quote", "sample", "fabric"], target_state: "SELECT_FABRIC" },
+              { option_index: "3", keywords: ["dispatch", "gst", "lr"], target_state: "DISPATCH_INFO" }
+            ]
+          },
+          SELECT_FABRIC: {
+            id: "SELECT_FABRIC",
+            prompt: "Select fabric base:\n1️⃣ Viscose Georgette (60g)\n2️⃣ Banarasi Jacquard\n3️⃣ Dyed Chinon",
+            validation_error: "Pick *1*, *2*, or *3*.",
+            transitions: [
+              { option_index: "1", keywords: ["georgette"], target_state: "ASK_METERS", save_field: "fabric" },
+              { option_index: "2", keywords: ["banarasi", "jacquard"], target_state: "ASK_METERS", save_field: "fabric" },
+              { option_index: "3", keywords: ["chinon"], target_state: "ASK_METERS", save_field: "fabric" }
+            ]
+          },
+          ASK_METERS: {
+            id: "ASK_METERS",
+            prompt: "Fabric option *{fabric}*. Enter quantity & city (e.g., *500 meters Jaipur*):",
+            validator: "non_empty",
+            validation_error: "Please enter quantity and destination city.",
+            capture_field: "quantity_city",
+            next_state: "CONFIRM_WHOLESALE"
+          },
+          CONFIRM_WHOLESALE: {
+            id: "CONFIRM_WHOLESALE",
+            prompt: "✅ *Mill Quote Queued*\n• Fabric: {fabric}\n• Order: {quantity_city}\n\nEx-factory rates & swatch photos dispatched within 15 mins.",
+            terminal: true
+          },
+          CATALOG_MENU: {
+            id: "CATALOG_MENU",
+            prompt: "📦 *MOQ: 100 meters/colorway* · 48h Pan-India dispatch via VRL/Safexpress. Reply *2* to request quote.",
+            terminal: true
+          },
+          DISPATCH_INFO: {
+            id: "DISPATCH_INFO",
+            prompt: "🚚 Share LR / Bilty number and type *sales* to connect with dispatch.",
+            terminal: true
+          },
+          HUMAN_HANDOVER: {
+            id: "HUMAN_HANDOVER",
+            prompt: "🤝 *Transferred to Ring Road Wholesale Manager*. Type *menu* to restart automation.",
+            handover: true
+          }
+        }
+      }
+    };
+
+    let activeTenantId = "glamour_salon";
+    const sessions = {};
+    const webhookLogs = [];
+
+    function getSession(tid) {
+      if (!sessions[tid]) {
+        sessions[tid] = {
+          tenant_id: tid,
+          phone_number: "+919820011223",
+          current_state: TENANTS[tid].root_state,
+          context_data: {},
+          handover_active: false,
+          messages: [
+            { who: "bot", text: TENANTS[tid].states[TENANTS[tid].root_state].prompt, time: nowTime(), state: TENANTS[tid].root_state }
+          ]
+        };
+      }
+      return sessions[tid];
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function renderTpl(str, ctx) {
+      return str.replace(/\{(\w+)\}/g, (_, k) => ctx[k] ?? `{${k}}`);
+    }
+
+    function evaluateTurn(tenant, sess, rawBody) {
+      const t0 = performance.now();
+      const body = rawBody.trim();
+      const lower = body.toLowerCase();
+      const prevState = sess.current_state;
+      let reply = "";
+
+      if (tenant.handover_keywords.some((k) => lower.includes(k))) {
+        sess.current_state = "HUMAN_HANDOVER";
+        sess.handover_active = true;
+        reply = renderTpl(tenant.states.HUMAN_HANDOVER.prompt, sess.context_data);
+      } else if (["hi", "hello", "menu", "reset", "restart"].includes(lower) && prevState !== tenant.root_state) {
+        sess.current_state = tenant.root_state;
+        sess.handover_active = false;
+        reply = renderTpl(tenant.states[tenant.root_state].prompt, sess.context_data);
+      } else {
+        const node = tenant.states[prevState] || tenant.states[tenant.root_state];
+        if (node.transitions && node.transitions.length) {
+          const rule = node.transitions.find(
+            (r) => r.option_index === lower || r.keywords.some((k) => lower.includes(k))
+          );
+          if (rule) {
+            if (rule.save_field) sess.context_data[rule.save_field] = body;
+            const target = tenant.states[rule.target_state];
+            sess.current_state = target.terminal ? tenant.root_state : rule.target_state;
+            sess.handover_active = !!target.handover;
+            reply = renderTpl(target.prompt, sess.context_data);
+          } else if (prevState === tenant.root_state && ["hi", "hello", "menu"].includes(lower)) {
+            reply = renderTpl(node.prompt, sess.context_data);
+          } else {
+            reply = node.validation_error;
+          }
+        } else {
+          if (body.length < 2) {
+            reply = node.validation_error;
+          } else {
+            if (node.capture_field) sess.context_data[node.capture_field] = body;
+            const nextNode = tenant.states[node.next_state || tenant.root_state];
+            sess.current_state = nextNode.terminal ? tenant.root_state : nextNode.id;
+            sess.handover_active = !!nextNode.handover;
+            reply = renderTpl(nextNode.prompt, sess.context_data);
+          }
+        }
+      }
+
+      const elapsed = Math.max(4, Math.round(performance.now() - t0 + 8));
+      document.getElementById("latencyBadge").textContent = `FSM Latency: ${elapsed} ms`;
+      webhookLogs.unshift({
+        ts: new Date().toISOString(),
+        twilio_to: `whatsapp:${tenant.twilio_number}`,
+        resolved_tenant: tenant.tenant_id,
+        transition: `${prevState} -> ${sess.current_state}`,
+        body,
+      });
+      if (webhookLogs.length > 6) webhookLogs.pop();
+      return reply;
+    }
+
+    function sendMessage(text) {
+      if (!text.trim()) return;
+      const tenant = TENANTS[activeTenantId];
+      const sess = getSession(activeTenantId);
+      sess.messages.push({ who: "user", text: text.trim(), time: nowTime(), state: sess.current_state });
+      const reply = evaluateTurn(tenant, sess, text);
+      sess.messages.push({ who: "bot", text: reply, time: nowTime(), state: sess.current_state });
+      renderAll();
+    }
+
+    function handleUserSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const val = input.value;
+      input.value = "";
+      sendMessage(val);
+    }
+
+    function selectTenant(tid) {
+      activeTenantId = tid;
+      document.getElementById("reloadFeedback").textContent = "";
+      renderAll();
+    }
+
+    function resetActiveSession() {
+      delete sessions[activeTenantId];
+      renderAll();
+    }
+
+    function hotReloadJson() {
+      const fb = document.getElementById("reloadFeedback");
+      try {
+        const parsed = JSON.parse(document.getElementById("jsonEditor").value);
+        if (!parsed.states || !parsed.root_state) throw new Error("Missing 'states' or 'root_state'");
+        TENANTS[activeTenantId] = parsed;
+        delete sessions[activeTenantId];
+        fb.style.color = "var(--lime)";
+        fb.textContent = `✓ Hot-reloaded schema for '${activeTenantId}' (${Object.keys(parsed.states).length} states)`;
+        renderAll();
+      } catch (err) {
+        fb.style.color = "#f87171";
+        fb.textContent = `✗ Schema validation error: ${err.message}`;
+      }
+    }
+
+    function renderAll() {
+      const tenant = TENANTS[activeTenantId];
+      const sess = getSession(activeTenantId);
+
+      // Tenant cards
+      const listEl = document.getElementById("tenantList");
+      listEl.innerHTML = Object.values(TENANTS).map((t) => `
+        <button class="tenant-card ${t.tenant_id === activeTenantId ? "active" : ""}" onclick="selectTenant('${t.tenant_id}')">
+          <div class="tenant-top">
+            <span class="tenant-name">${t.business_name}</span>
+            <span class="pill" style="font-size:9px;">${Object.keys(t.states).length} states</span>
+          </div>
+          <div class="tenant-cat">${t.category}</div>
+          <div class="tenant-num">Twilio: ${t.twilio_number}</div>
+        </button>
+      `).join("");
+
+      document.getElementById("jsonEditor").value = JSON.stringify(tenant, null, 2);
+      document.getElementById("waBizName").textContent = tenant.business_name;
+      document.getElementById("waAvatar").textContent = tenant.business_name.slice(0, 2).toUpperCase();
+      document.getElementById("phoneStatePill").textContent = sess.current_state;
+
+      const chatEl = document.getElementById("chatMessages");
+      chatEl.innerHTML = sess.messages.map((m) => `
+        <div class="msg ${m.who}">
+          <div class="msg-body">${m.text.replace(/\*([^*]+)\*/g, "<strong>$1</strong>")}</div>
+          <div class="msg-meta"><span>${m.state}</span><span>·</span><span>${m.time}</span></div>
+        </div>
+      `).join("");
+      chatEl.scrollTop = chatEl.scrollHeight;
+
+      // Quick replies for active state
+      const node = tenant.states[sess.current_state] || tenant.states[tenant.root_state];
+      const qrEl = document.getElementById("quickReplies");
+      let chips = [];
+      if (node.transitions?.length) {
+        chips = node.transitions.map((r) => r.option_index || r.keywords[0]);
+      } else if (node.capture_field === "slot") {
+        chips = ["Tomorrow 5 PM", "Sat 11:30 AM"];
+      } else if (node.capture_field === "customer_name" || node.capture_field === "student_name") {
+        chips = ["Parshva Shah"];
+      } else if (node.capture_field === "quantity_city") {
+        chips = ["500 meters Mumbai"];
+      }
+      chips.push(tenant.handover_keywords[0], "menu");
+      qrEl.innerHTML = chips.map((c) => `<button class="chip" type="button" onclick="sendMessage('${c}')">${c}</button>`).join("");
+
+      // FSM state graph nodes
+      document.getElementById("stateNodes").innerHTML = Object.keys(tenant.states).map((sid) => {
+        const active = sid === sess.current_state;
+        const isHandover = sid === "HUMAN_HANDOVER" && sess.handover_active;
+        return `<div class="state-node ${active ? "active" : ""} ${isHandover ? "handover" : ""}">${sid}</div>`;
+      }).join("");
+
+      const hPill = document.getElementById("handoverStatus");
+      hPill.textContent = sess.handover_active ? "⚠ Human Desk Escalated" : "Bot Automated";
+      hPill.style.color = sess.handover_active ? "#fbbf24" : "var(--lime)";
+
+      document.getElementById("sessionSnapshot").textContent = JSON.stringify({
+        tenant_id: sess.tenant_id,
+        phone_number: sess.phone_number,
+        current_state: sess.current_state,
+        handover_active: sess.handover_active,
+        context_data: sess.context_data,
+      }, null, 2);
+
+      document.getElementById("webhookTrace").textContent = JSON.stringify(webhookLogs, null, 2);
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

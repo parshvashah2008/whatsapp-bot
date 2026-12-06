@@ -1,0 +1,59 @@
+{
+  "tenant_id": "surat_textiles",
+  "business_name": "Kaveri Silk & Textile Mills (Surat Ring Road)",
+  "twilio_number": "+14155238888",
+  "category": "B2B Wholesale Textiles",
+  "session_timeout_seconds": 7200,
+  "root_state": "ROOT",
+  "handover_keywords": ["agent", "human", "sales", "owner"],
+  "states": {
+    "ROOT": {
+      "id": "ROOT",
+      "prompt": "Namaste from *Kaveri Textile Mills Surat* 🧵\nChoose an automated B2B desk action:\n1️⃣ Request Wholesale Catalog & MOQ\n2️⃣ Place Bulk Fabric Sample Inquiry\n3️⃣ Dispatch & GST Billing Desk\n\n(Type *sales* for our wholesale manager)",
+      "validation_error": "Reply *1* (Catalog), *2* (Bulk Inquiry), or *3* (Dispatch).",
+      "transitions": [
+        { "option_index": "1", "keywords": ["catalog", "catalogue", "moq", "rates", "designs"], "target_state": "CATALOG_MENU" },
+        { "option_index": "2", "keywords": ["bulk", "sample", "order", "fabric", "meters"], "target_state": "SELECT_FABRIC" },
+        { "option_index": "3", "keywords": ["dispatch", "gst", "tracking", "transport", "lr"], "target_state": "DISPATCH_INFO" }
+      ]
+    },
+    "SELECT_FABRIC": {
+      "id": "SELECT_FABRIC",
+      "prompt": "Select fabric base for bulk quote:\n1️⃣ Pure Viscose Georgette (60g)\n2️⃣ Banarasi Jacquard Brocade\n3️⃣ Dyed Chinon Chiffon",
+      "validation_error": "Reply *1* (Georgette), *2* (Jacquard), or *3* (Chinon).",
+      "transitions": [
+        { "option_index": "1", "keywords": ["georgette", "viscose"], "target_state": "ASK_METERS", "save_field": "fabric" },
+        { "option_index": "2", "keywords": ["banarasi", "jacquard", "brocade"], "target_state": "ASK_METERS", "save_field": "fabric" },
+        { "option_index": "3", "keywords": ["chinon", "chiffon"], "target_state": "ASK_METERS", "save_field": "fabric" }
+      ]
+    },
+    "ASK_METERS": {
+      "id": "ASK_METERS",
+      "prompt": "Selected fabric option *{fabric}*.\nEnter approximate quantity (e.g., *500 meters* or *120 sarees*) & city:",
+      "validator": "non_empty",
+      "validation_error": "Please provide quantity and destination city.",
+      "capture_field": "quantity_city",
+      "next_state": "CONFIRM_WHOLESALE"
+    },
+    "CONFIRM_WHOLESALE": {
+      "id": "CONFIRM_WHOLESALE",
+      "prompt": "✅ *B2B Mill Quote Queued*\n• Fabric Choice: {fabric}\n• Quantity / City: {quantity_city}\n\nOur Ring Road desk will send swatch photos & mill ex-factory rates within 15 mins.",
+      "terminal": true
+    },
+    "CATALOG_MENU": {
+      "id": "CATALOG_MENU",
+      "prompt": "📦 *2026 Festive Wholesale Catalog*\n• Minimum Order: 100 meters per colorway\n• Dispatch: Pan-India within 48 hrs via VRL / Safexpress\n\nReply *2* to request fabric swatches.",
+      "terminal": true
+    },
+    "DISPATCH_INFO": {
+      "id": "DISPATCH_INFO",
+      "prompt": "🚚 *LR & GST Billing Desk*\nShare your GSTIN or Bilty/LR number and type *sales* to connect with dispatch.",
+      "terminal": true
+    },
+    "HUMAN_HANDOVER": {
+      "id": "HUMAN_HANDOVER",
+      "prompt": "🤝 *Connected to Wholesale Sales Manager*\nYour inquiry details have been forwarded to Mill Desk #2 on Ring Road, Surat.",
+      "handover": true
+    }
+  }
+}

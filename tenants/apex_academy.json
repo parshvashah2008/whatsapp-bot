@@ -1,0 +1,67 @@
+{
+  "tenant_id": "apex_academy",
+  "business_name": "Apex JEE & Foundation Academy (Surat)",
+  "twilio_number": "+14155238887",
+  "category": "Education & Coaching",
+  "session_timeout_seconds": 7200,
+  "root_state": "ROOT",
+  "handover_keywords": ["agent", "human", "counsellor", "counselor"],
+  "states": {
+    "ROOT": {
+      "id": "ROOT",
+      "prompt": "Welcome to *Apex Academy Surat* 🎓\nHow can we help your preparation today?\n1️⃣ Admission & Scholarship Inquiry\n2️⃣ Explore 2026–27 Batches\n3️⃣ Download Syllabus & Fee Brochure\n\n(Type *counsellor* to connect with admissions)",
+      "validation_error": "Please reply *1* (Admissions), *2* (Batches), or *3* (Brochure).",
+      "transitions": [
+        { "option_index": "1", "keywords": ["admission", "join", "enroll", "scholarship", "inquiry"], "target_state": "SELECT_GRADE" },
+        { "option_index": "2", "keywords": ["batch", "batches", "jee", "neet", "foundation"], "target_state": "BATCH_LIST" },
+        { "option_index": "3", "keywords": ["syllabus", "fee", "fees", "brochure", "pdf"], "target_state": "BROCHURE_INFO" }
+      ]
+    },
+    "SELECT_GRADE": {
+      "id": "SELECT_GRADE",
+      "prompt": "Select the student's target track:\n1️⃣ Class 9–10 Foundation\n2️⃣ Class 11–12 JEE Main & Advanced\n3️⃣ Class 11–12 NEET Medical",
+      "validation_error": "Reply *1* (Foundation), *2* (JEE), or *3* (NEET).",
+      "transitions": [
+        { "option_index": "1", "keywords": ["foundation", "9", "10"], "target_state": "ASK_STUDENT_NAME", "save_field": "track" },
+        { "option_index": "2", "keywords": ["jee", "11", "12", "engineering"], "target_state": "ASK_STUDENT_NAME", "save_field": "track" },
+        { "option_index": "3", "keywords": ["neet", "medical", "bio"], "target_state": "ASK_STUDENT_NAME", "save_field": "track" }
+      ]
+    },
+    "ASK_STUDENT_NAME": {
+      "id": "ASK_STUDENT_NAME",
+      "prompt": "Track selected: Option *{track}*.\nPlease enter the *Student's Full Name*:",
+      "validator": "non_empty",
+      "validation_error": "Please enter the student's name.",
+      "capture_field": "student_name",
+      "next_state": "ASK_CALLBACK"
+    },
+    "ASK_CALLBACK": {
+      "id": "ASK_CALLBACK",
+      "prompt": "Thanks! Enter a 10-digit parent/student contact number for your free scholarship diagnostic test link:",
+      "validator": "phone",
+      "validation_error": "Please enter a valid 10-digit phone number.",
+      "capture_field": "phone",
+      "next_state": "CONFIRM_INQUIRY"
+    },
+    "CONFIRM_INQUIRY": {
+      "id": "CONFIRM_INQUIRY",
+      "prompt": "✅ *Admission Request Logged!*\n• Student: {student_name}\n• Track: {track}\n• Callback: {phone}\n\nOur academic head will call you today between 4 PM – 7 PM.",
+      "terminal": true
+    },
+    "BATCH_LIST": {
+      "id": "BATCH_LIST",
+      "prompt": "📚 *Upcoming Batches (Vesu Campus)*\n• Morning Sankalp JEE Batch: Starts 1st of Month\n• Evening Foundation 9th/10th: 4:30 PM – 6:30 PM\n\nReply *1* to book a scholarship seat.",
+      "terminal": true
+    },
+    "BROCHURE_INFO": {
+      "id": "BROCHURE_INFO",
+      "prompt": "📄 *2026–27 Academic Brochure*\nIncludes chapterwise syllabus, test series calendar, and 40-student batch cap details.\nReply *1* to apply or *counsellor* for fee breakdown.",
+      "terminal": true
+    },
+    "HUMAN_HANDOVER": {
+      "id": "HUMAN_HANDOVER",
+      "prompt": "📞 *Academic Counsellor Notified*\nYour inquiry transcript has been pinned to our Vesu Admissions Desk. Someone will message you shortly.",
+      "handover": true
+    }
+  }
+}

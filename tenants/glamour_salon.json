@@ -1,0 +1,77 @@
+{
+  "tenant_id": "glamour_salon",
+  "business_name": "Glamour Studio & Salon (Mumbai)",
+  "twilio_number": "+14155238886",
+  "category": "Salon & Wellness",
+  "session_timeout_seconds": 7200,
+  "root_state": "ROOT",
+  "handover_keywords": ["agent", "human", "support", "manager"],
+  "states": {
+    "ROOT": {
+      "id": "ROOT",
+      "prompt": "Welcome to *Glamour Studio Mumbai* ✨\nReply with an option number or keyword:\n1️⃣ Book Appointment\n2️⃣ Services & Pricing\n3️⃣ Studio Timings & Location\n\n(Type *agent* anytime to speak with our desk)",
+      "validation_error": "Please reply with *1* (Book), *2* (Pricing), *3* (Timings), or type *agent*.",
+      "transitions": [
+        { "option_index": "1", "keywords": ["book", "appointment", "slot", "haircut", "reserve"], "target_state": "SELECT_SERVICE" },
+        { "option_index": "2", "keywords": ["price", "pricing", "services", "menu", "cost", "rate"], "target_state": "PRICING_INFO" },
+        { "option_index": "3", "keywords": ["timing", "timings", "time", "hours", "address", "location"], "target_state": "TIMINGS_INFO" }
+      ]
+    },
+    "SELECT_SERVICE": {
+      "id": "SELECT_SERVICE",
+      "prompt": "Which service would you like to book?\n1️⃣ Precision Haircut & Styling (₹799)\n2️⃣ Keratin Spa Treatment (₹2,499)\n3️⃣ Bridal / Party Makeup Trial (₹3,999)",
+      "validation_error": "Reply *1* for Haircut, *2* for Keratin Spa, or *3* for Makeup.",
+      "transitions": [
+        { "option_index": "1", "keywords": ["haircut", "hair", "cut", "style"], "target_state": "SELECT_STYLIST", "save_field": "service" },
+        { "option_index": "2", "keywords": ["keratin", "spa", "treatment"], "target_state": "SELECT_STYLIST", "save_field": "service" },
+        { "option_index": "3", "keywords": ["bridal", "makeup", "party"], "target_state": "SELECT_STYLIST", "save_field": "service" }
+      ]
+    },
+    "SELECT_STYLIST": {
+      "id": "SELECT_STYLIST",
+      "prompt": "Available stylists for *{service}*:\n1️⃣ Priya Sharma (Senior Stylist)\n2️⃣ Rahul Verma (Lead Colorist)\n3️⃣ Any Available Specialist",
+      "validation_error": "Please pick *1* (Priya), *2* (Rahul), or *3* (Any).",
+      "transitions": [
+        { "option_index": "1", "keywords": ["priya"], "target_state": "SELECT_SLOT", "save_field": "stylist" },
+        { "option_index": "2", "keywords": ["rahul"], "target_state": "SELECT_SLOT", "save_field": "stylist" },
+        { "option_index": "3", "keywords": ["any", "anyone", "available"], "target_state": "SELECT_SLOT", "save_field": "stylist" }
+      ]
+    },
+    "SELECT_SLOT": {
+      "id": "SELECT_SLOT",
+      "prompt": "Great! Enter your preferred date & time slot (e.g., *Tomorrow 5 PM* or *Sat 11:30 AM*):",
+      "validator": "date_slot",
+      "validation_error": "Please enter a valid day/time such as 'Tomorrow 4 PM'.",
+      "capture_field": "slot",
+      "next_state": "ASK_NAME"
+    },
+    "ASK_NAME": {
+      "id": "ASK_NAME",
+      "prompt": "Got *{slot}*. Lastly, what name should we put on the booking?",
+      "validator": "non_empty",
+      "validation_error": "Please enter your full name (at least 2 characters).",
+      "capture_field": "customer_name",
+      "next_state": "CONFIRM_BOOKING"
+    },
+    "CONFIRM_BOOKING": {
+      "id": "CONFIRM_BOOKING",
+      "prompt": "✅ *Booking Confirmed!*\n• Client: {customer_name}\n• Service Option: {service}\n• Stylist Choice: {stylist}\n• Slot: {slot}\n\nLocation: Linking Road, Bandra West. Reply *hi* anytime for the main menu.",
+      "terminal": true
+    },
+    "PRICING_INFO": {
+      "id": "PRICING_INFO",
+      "prompt": "📋 *Glamour Studio Rate Card*\n• Haircut & Blowdry: ₹799\n• Global Color: ₹2,999\n• Keratin Spa: ₹2,499\n\nReply *1* to book a slot or *menu* to return.",
+      "terminal": true
+    },
+    "TIMINGS_INFO": {
+      "id": "TIMINGS_INFO",
+      "prompt": "🕒 *Open Daily: 10:00 AM — 9:00 PM*\n📍 14th Road, Bandra West, Mumbai 400050\n\nReply *1* to book an appointment.",
+      "terminal": true
+    },
+    "HUMAN_HANDOVER": {
+      "id": "HUMAN_HANDOVER",
+      "prompt": "🙋 *Transferring to Glamour Studio Desk...*\nOur front-desk coordinator has received your session transcript and will reply within 3 minutes. Type *menu* to restart bot automation.",
+      "handover": true
+    }
+  }
+}
